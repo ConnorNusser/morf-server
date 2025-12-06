@@ -1,0 +1,8 @@
+node_modules
+dist
+media
+.git
+.gitignore
+*.md
+.env
+.env.*
