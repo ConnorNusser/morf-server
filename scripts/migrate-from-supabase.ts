@@ -186,6 +186,60 @@ async function migrateWorkouts() {
   console.log(`Migrated ${workouts?.length || 0} workouts`);
 }
 
+async function migrateLogs() {
+  console.log('Migrating logs...');
+
+  // Fetch logs in batches to handle large volumes
+  let offset = 0;
+  const batchSize = 1000;
+  let totalMigrated = 0;
+
+  while (true) {
+    const { data: logs, error } = await supabase
+      .from('app_logs')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) {
+      console.error('Error fetching logs:', error);
+      break;
+    }
+
+    if (!logs || logs.length === 0) break;
+
+    for (const log of logs) {
+      try {
+        await pool.query(`
+          INSERT INTO app_logs (id, created_at, device_id, username, level, category, event, message, context)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          ON CONFLICT (id) DO NOTHING
+        `, [
+          log.id,
+          log.created_at,
+          log.device_id,
+          log.username,
+          log.level,
+          log.category,
+          log.event,
+          log.message,
+          log.context ? JSON.stringify(log.context) : null
+        ]);
+        totalMigrated++;
+      } catch (err) {
+        // Skip individual errors, continue with batch
+      }
+    }
+
+    offset += batchSize;
+    console.log(`  Migrated ${totalMigrated} logs so far...`);
+
+    if (logs.length < batchSize) break;
+  }
+
+  console.log(`Migrated ${totalMigrated} logs`);
+}
+
 async function deleteFromSupabase() {
   console.log('\nOptional: Delete migrated data from Supabase?');
   console.log('Run with --delete flag to remove data from Supabase after migration');
@@ -215,6 +269,18 @@ async function deleteFromSupabase() {
   //   .delete()
   //   .neq('id', '00000000-0000-0000-0000-000000000000');
 
+  // Delete logs
+  const { error: logsError } = await supabase
+    .from('app_logs')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all
+
+  if (logsError) {
+    console.error('Error deleting logs:', logsError);
+  } else {
+    console.log('Deleted all app_logs from Supabase');
+  }
+
   // Delete media from storage
   const { data: buckets } = await supabase.storage.listBuckets();
   const postMediaBucket = buckets?.find(b => b.name === 'post-media');
@@ -242,6 +308,7 @@ async function main() {
     await migrateUsers();
     await migratePosts();
     await migrateWorkouts();
+    await migrateLogs();
     await deleteFromSupabase();
 
     console.log('\n=== Migration Complete ===');

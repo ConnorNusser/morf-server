@@ -4,6 +4,7 @@ import path from 'path';
 import feedRouter from './routes/feed';
 import postsRouter from './routes/posts';
 import workoutsRouter from './routes/workouts';
+import logsRouter from './routes/logs';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,6 +20,7 @@ app.use('/media', express.static(path.join(__dirname, '../media')));
 app.use('/api/feed', feedRouter);
 app.use('/api/posts', postsRouter);
 app.use('/api/workouts', workoutsRouter);
+app.use('/api/logs', logsRouter);
 
 // Health check
 app.get('/health', (req, res) => {
