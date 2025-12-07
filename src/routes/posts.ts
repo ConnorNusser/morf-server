@@ -17,17 +17,18 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname) || (file.mimetype.includes('video') ? '.mp4' : '.jpg');
-    cb(null, `${Date.now()}${ext}`);
+    cb(null, `${Date.now()}-${Math.random().toString(36).substr(2, 9)}${ext}`);
   }
 });
 
 const upload = multer({
   storage,
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB max
+    fileSize: 50 * 1024 * 1024, // 50MB max per file
+    files: 10, // Max 10 files
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/quicktime'];
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime'];
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
@@ -43,13 +44,9 @@ router.get('/', async (req, res) => {
     const offset = parseInt(req.query.offset as string) || 0;
 
     const posts = await query(`
-      SELECT
-        p.id, p.user_id, p.text, p.media_url, p.media_type,
-        p.feed_data, p.created_at,
-        u.username, u.profile_picture_url
-      FROM feed_posts p
-      LEFT JOIN users u ON u.id = p.user_id
-      ORDER BY p.created_at DESC
+      SELECT id, user_id, username, profile_picture_url, text, media, feed_data, created_at
+      FROM feed_posts
+      ORDER BY created_at DESC
       LIMIT $1 OFFSET $2
     `, [limit, offset]);
 
@@ -60,29 +57,34 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/posts - Create a new post
-router.post('/', upload.single('media'), async (req, res) => {
+// POST /api/posts - Create a new post with multiple media
+router.post('/', upload.array('media', 10), async (req, res) => {
   try {
     const userId = req.headers['x-user-id'] as string;
-    const { text } = req.body;
+    const { text, username, profile_picture_url } = req.body;
 
     if (!userId) {
       return res.status(400).json({ error: 'User ID required' });
     }
 
-    let mediaUrl: string | null = null;
-    let mediaType: 'video' | 'image' | null = null;
+    // Build media array from uploaded files
+    const media: Array<{ url: string; type: 'video' | 'image' }> = [];
+    const files = req.files as Express.Multer.File[] | undefined;
 
-    if (req.file) {
-      mediaUrl = `/media/${userId}/${req.file.filename}`;
-      mediaType = req.file.mimetype.includes('video') ? 'video' : 'image';
+    if (files && files.length > 0) {
+      for (const file of files) {
+        media.push({
+          url: `/media/${userId}/${file.filename}`,
+          type: file.mimetype.includes('video') ? 'video' : 'image'
+        });
+      }
     }
 
     const result = await query(`
-      INSERT INTO feed_posts (user_id, text, media_url, media_type)
-      VALUES ($1, $2, $3, $4)
+      INSERT INTO feed_posts (user_id, username, profile_picture_url, text, media)
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING *
-    `, [userId, text || '', mediaUrl, mediaType]);
+    `, [userId, username || '', profile_picture_url || null, text || '', JSON.stringify(media)]);
 
     res.status(201).json(result[0]);
   } catch (error) {

@@ -8,7 +8,7 @@ const router = Router();
 router.post('/', async (req, res) => {
   try {
     const userId = req.headers['x-user-id'] as string;
-    const { id, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data } = req.body;
+    const { id, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data, username, profile_picture_url } = req.body;
 
     if (!userId || !title) {
       return res.status(400).json({ error: 'User ID and title required' });
@@ -18,10 +18,10 @@ router.post('/', async (req, res) => {
     const workoutId = id || `workout_${Date.now()}`;
 
     const result = await query(`
-      INSERT INTO user_workouts (id, user_id, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      INSERT INTO user_workouts (id, user_id, username, profile_picture_url, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       RETURNING *
-    `, [workoutId, userId, title, duration_seconds, exercise_count, set_count, total_volume, JSON.stringify(exercises || []), JSON.stringify(feed_data || { likes: [], comments: [] })]);
+    `, [workoutId, userId, username || '', profile_picture_url || null, title, duration_seconds, exercise_count, set_count, total_volume, JSON.stringify(exercises || []), JSON.stringify(feed_data || { likes: [], comments: [] })]);
 
     res.status(201).json(result[0]);
   } catch (error) {
@@ -37,14 +37,10 @@ router.get('/', async (req, res) => {
     const offset = parseInt(req.query.offset as string) || 0;
 
     const workouts = await query(`
-      SELECT
-        w.id, w.user_id, w.title, w.duration_seconds,
-        w.exercise_count, w.set_count, w.total_volume, w.exercises,
-        w.feed_data, w.created_at,
-        u.username, u.profile_picture_url
-      FROM user_workouts w
-      LEFT JOIN users u ON u.id = w.user_id
-      ORDER BY w.created_at DESC
+      SELECT id, user_id, username, profile_picture_url, title, duration_seconds,
+        exercise_count, set_count, total_volume, exercises, feed_data, created_at
+      FROM user_workouts
+      ORDER BY created_at DESC
       LIMIT $1 OFFSET $2
     `, [limit, offset]);
 

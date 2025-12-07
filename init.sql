@@ -1,22 +1,13 @@
--- Morf Feed Server Database Schema
-
--- Users table (minimal - just for foreign key references and username lookup)
-CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY,
-  username TEXT NOT NULL,
-  profile_picture_url TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+-- Morf Feed Server Database Schema (v2 - no users table)
 
 -- Feed posts table
 CREATE TABLE IF NOT EXISTS feed_posts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  username TEXT NOT NULL DEFAULT '',
+  profile_picture_url TEXT,
   text TEXT NOT NULL DEFAULT '',
-  media_url TEXT,
-  media_type TEXT CHECK (media_type IN ('video', 'image')),
+  media JSONB DEFAULT '[]'::jsonb,  -- Array of {url, type} objects
   feed_data JSONB DEFAULT '{"likes": [], "comments": []}'::jsonb,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -28,7 +19,9 @@ CREATE INDEX IF NOT EXISTS idx_feed_posts_created_at ON feed_posts(created_at DE
 -- User workouts table (for feed display)
 CREATE TABLE IF NOT EXISTS user_workouts (
   id TEXT PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  username TEXT NOT NULL DEFAULT '',
+  profile_picture_url TEXT,
   title TEXT NOT NULL,
   duration_seconds INTEGER,
   exercise_count INTEGER,
