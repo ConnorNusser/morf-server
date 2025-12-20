@@ -8,7 +8,7 @@ const router = Router();
 router.post('/', async (req, res) => {
   try {
     const userId = req.headers['x-user-id'] as string;
-    const { id, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data, username, profile_picture_url } = req.body;
+    const { id, title, duration_seconds, exercise_count, set_count, total_volume, total_distance_meters, total_cardio_seconds, exercises, feed_data, username, profile_picture_url } = req.body;
 
     if (!userId || !title) {
       return res.status(400).json({ error: 'User ID and title required' });
@@ -18,10 +18,10 @@ router.post('/', async (req, res) => {
     const workoutId = id || `workout_${Date.now()}`;
 
     const result = await query(`
-      INSERT INTO user_workouts (id, user_id, username, profile_picture_url, title, duration_seconds, exercise_count, set_count, total_volume, exercises, feed_data)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      INSERT INTO user_workouts (id, user_id, username, profile_picture_url, title, duration_seconds, exercise_count, set_count, total_volume, total_distance_meters, total_cardio_seconds, exercises, feed_data)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *
-    `, [workoutId, userId, username || '', profile_picture_url || null, title, duration_seconds, exercise_count, set_count, total_volume, JSON.stringify(exercises || []), JSON.stringify(feed_data || { likes: [], comments: [] })]);
+    `, [workoutId, userId, username || '', profile_picture_url || null, title, duration_seconds, exercise_count, set_count, total_volume, total_distance_meters || 0, total_cardio_seconds || 0, JSON.stringify(exercises || []), JSON.stringify(feed_data || { likes: [], comments: [] })]);
 
     res.status(201).json(result[0]);
   } catch (error) {
@@ -38,7 +38,8 @@ router.get('/', async (req, res) => {
 
     const workouts = await query(`
       SELECT id, user_id, username, profile_picture_url, title, duration_seconds,
-        exercise_count, set_count, total_volume, exercises, feed_data, created_at
+        exercise_count, set_count, total_volume, total_distance_meters, total_cardio_seconds,
+        exercises, feed_data, created_at
       FROM user_workouts
       ORDER BY created_at DESC
       LIMIT $1 OFFSET $2

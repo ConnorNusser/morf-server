@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS user_workouts (
   exercise_count INTEGER,
   set_count INTEGER,
   total_volume REAL,
+  total_distance_meters REAL DEFAULT 0,
+  total_cardio_seconds INTEGER DEFAULT 0,
   exercises JSONB,
   feed_data JSONB DEFAULT '{"likes": [], "comments": []}'::jsonb,
   created_at TIMESTAMPTZ DEFAULT NOW()

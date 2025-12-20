@@ -14,6 +14,7 @@ router.get('/', async (req, res) => {
       SELECT
         id, 'workout' as type, user_id, username, profile_picture_url,
         title, duration_seconds, exercise_count, set_count, total_volume,
+        total_distance_meters, total_cardio_seconds,
         exercises, feed_data, created_at
       FROM user_workouts
       ORDER BY created_at DESC
